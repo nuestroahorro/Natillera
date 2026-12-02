@@ -234,7 +234,7 @@ function logDiff(){
     else if(p[0]==='sc')out.push(a===undefined?'Agregó al socio '+b.split('|')[0]:(a.split('|')[0]!==b.split('|')[0]?'Cambió el nombre de un socio':'Cambió la cuota de '+b.split('|')[0]+' a '+money(+b.split('|')[1])));
     else if(p[0]==='sl')out.push(a===undefined?'Se creó una solicitud de préstamo':'Solicitud de préstamo: pasó a "'+b+'"');
     else if(p[0]==='sp')out.push(a===undefined?'Se envió un soporte de pago':'Soporte de pago: pasó a "'+b+'"');
-    else if(k==='otros')out.push('Cambió otros ingresos (polla, bingo)');
+    else if(k==='otros')out.push('Cambió otros ingresos');
     else if(k==='cfg'){var A=JSON.parse(a),B=JSON.parse(b);Object.keys(B).forEach(function(c){if(JSON.stringify(A[c])!==JSON.stringify(B[c])&&c!=='ultimaCopia'&&c!=='hoySim'){if(c==='adminPin')out.push('Cambió la clave de administrador');else{var va=A[c],vb=B[c];out.push('Cambió el ajuste "'+c+'"'+((typeof vb!=='object'&&typeof va!=='object')?': '+(va===undefined||va===''?'(vacío)':va)+' → '+(vb===''?'(vacío)':vb):''));}}});}
     else if(k==='gan')out.push('Cambió el registro de ganadores');
     else if(k==='liq')out.push('Liquidó a un socio');
@@ -317,7 +317,7 @@ function liquidacion(){
   var recFondo=fc.lista.reduce(function(s,x){return s+x.recaudo;},0);
   var premios=fc.lista.filter(function(x){return x.estado==='ganador';}).reduce(function(s,x){return s+x.premio;},0);
   var caja=cuotas+intPag+moraC+multasCuota+otros+recFondo-premios-desemb+abon-filas.reduce(function(s,f){return s+f.comision+f.envio;},0);
-  return {filas:filas,totalAhorro:totalAh,utilTotal:utilTotal,det:{intereses:intPag,moras:moraC+multasCuota,fondo:fondoUtil+otros},capitalPrestado:capPend,caja:caja,pozo:fc.pozoActual,multasPend:multasCuotaPend};
+  return {filas:filas,totalAhorro:totalAh,utilTotal:utilTotal,det:{intereses:intPag,moras:moraC+multasCuota,fondo:fondoUtil+otros,fondoGan:fondoUtil,otros:otros},capitalPrestado:capPend,caja:caja,pozo:fc.pozoActual,multasPend:multasCuotaPend};
 }
 function misPrestamos(sid){return S.prestamos.filter(function(p){return p.socio===sid||p.codeudor===sid;});}
 function nombrePrest(p){return p.socio?(socioById(p.socio)||{nombre:'—'}).nombre:(p.externo||'Persona externa');}
@@ -430,7 +430,7 @@ function pdfCabecera(d,titulo){
 }
 function pdfBloqueUtilidad(d,L,y){
   d.text(40,y,'¿Cuánto se recaudó en utilidades?',13,true,PV);y+=8;d.line(40,y,555,y,PL);y+=20;
-  [['Intereses de préstamos',L.det.intereses],['Multas por atrasos',L.det.moras],['Polla, bingo y fondo ganador',L.det.fondo]].forEach(function(r){d.text(40,y,r[0],11);d.text(555,y,money(r[1]),11,false,null,'r');y+=18;});
+  [['Intereses de préstamos',L.det.intereses],['Multas por atrasos',L.det.moras],['Fondo ganador',L.det.fondoGan]].concat(L.det.otros?[['Otros ingresos',L.det.otros]]:[]).forEach(function(r){d.text(40,y,r[0],11);d.text(555,y,money(r[1]),11,false,null,'r');y+=18;});
   d.line(40,y-6,555,y-6,PL);d.text(40,y+8,'Utilidad total a repartir',12,true);d.text(555,y+8,money(L.utilTotal),12,true,PV,'r');y+=34;
   d.text(40,y,'¿Cómo se reparte?',13,true,PV);y+=8;d.line(40,y,555,y,PL);y+=18;
   var tot=S.socios.reduce(function(a,x){return a+x.cuota;},0);
@@ -878,7 +878,7 @@ function ganadoresCard(adm){
   return o+'</div>';
 }
 function ganForm(x){var so=[['','Por confirmar']].concat(S.socios.map(function(s){return [s.id,s.nombre];}));
-  return fld('fecha','Fecha',x.fecha||today(),'date')+fld('evento','Evento (Polla, Bingo, Sorteo final…)',x.evento||'Polla')+fld('numero','Número ganador (opcional)',x.numero||'')+sel('socio','Ganador',so,x.socio||'')+fld('premio','Valor del premio',x.premio||'','number')+sel('estado','Estado',[['pagado','Pagado'],['cruce','Cruce de cuentas'],['pendiente','Pago por confirmar'],['confirmar','Ganador por confirmar']],x.estado||'pagado')+fld('nota','Nota (opcional)',x.nota||'');}
+  return fld('fecha','Fecha',x.fecha||today(),'date')+fld('evento','Evento (Fondo ganador, Sorteo final…)',x.evento||'Fondo ganador')+fld('numero','Número ganador (opcional)',x.numero||'')+sel('socio','Ganador',so,x.socio||'')+fld('premio','Valor del premio',x.premio||'','number')+sel('estado','Estado',[['pagado','Pagado'],['cruce','Cruce de cuentas'],['pendiente','Pago por confirmar'],['confirmar','Ganador por confirmar']],x.estado||'pagado')+fld('nota','Nota (opcional)',x.nota||'');}
 function ganSave(x,v){x.fecha=v.fecha||x.fecha;x.evento=(v.evento||'').trim()||'Premio';x.numero=(v.numero||'').trim()||undefined;x.socio=v.socio?+v.socio:null;x.premio=num(v.premio)||0;x.estado=v.estado;x.nota=(v.nota||'').trim()||undefined;}
 
 
@@ -1082,7 +1082,7 @@ function aLiquid(){
 
 /* ========== tarjetas compactas del panel ========== */
 function utilCompacta(L){
-  var d=L.det,t=Math.max(1,L.utilTotal),it=[['Intereses de préstamos',d.intereses,'#2E7D4F'],['Multas',d.moras,'#B3402F'],['Polla, bingo y fondo',d.fondo,'#E3A72F']];
+  var d=L.det,t=Math.max(1,L.utilTotal),it=[['Intereses de préstamos',d.intereses,'#2E7D4F'],['Multas',d.moras,'#B3402F'],['Fondo ganador',d.fondoGan,'#E3A72F']];if(d.otros)it.push(['Otros ingresos',d.otros,'#7A8C80']);
   return '<div class="card"><div class="row sp"><h3 style="margin:0">De dónde sale la utilidad</h3><b>'+money(L.utilTotal)+'</b></div><div class="stk">'+it.map(function(x){return '<i style="width:'+(Math.max(0,x[1])/t*100).toFixed(1)+'%;background:'+x[2]+'"></i>';}).join('')+'</div><div class="lg">'+it.map(function(x){return '<span class="d" style="background:'+x[2]+'"></span><span>'+esc(x[0])+'</span><span class="p">'+Math.round(Math.max(0,x[1])/t*100)+' %</span><b>'+money(x[1])+'</b>';}).join('')+'</div></div>';
 }
 function prestCompacta(L){
@@ -1334,7 +1334,7 @@ function aResumen(){
   var o='<h2>Resumen general</h2>';
   o+=a.n?'<div class="alert warn alink" data-act="tab" data-v="alertas"><span><b>Tienes '+a.n+' alerta'+(a.n>1?'s':'')+' pendiente'+(a.n>1?'s':'')+'.</b> Pagos vencidos, soportes por revisar y avisos del cierre.</span></div>':'<div class="alert ok">Todo al día. No hay alertas pendientes.</div>';
   o+='<div class="kpis"><div class="kpi g"><span>Ahorro grupal</span><b>'+money(L.totalAhorro)+'</b></div><div class="kpi"><span>Préstamos vigentes</span><b>'+money(L.capitalPrestado)+'</b></div><div class="kpi o"><span>Utilidades acumuladas</span><b>'+money(L.utilTotal)+'</b></div><div class="kpi"><span>Disponible para prestar (est.)</span><b>'+money(L.caja)+'</b></div></div>';
-  o+='<div class="card"><h3>Utilidades por origen</h3><div class="mini"><div><span>Intereses</span><b>'+money(L.det.intereses)+'</b></div><div><span>Multas y moras</span><b>'+money(L.det.moras)+'</b></div><div><span>Fondo y otros ingresos</span><b>'+money(L.det.fondo)+'</b></div><div><span>Pozo acumulado</span><b>'+money(L.pozo)+'</b></div></div></div>';
+  o+='<div class="card"><h3>Utilidades por origen</h3><div class="mini"><div><span>Intereses</span><b>'+money(L.det.intereses)+'</b></div><div><span>Multas y moras</span><b>'+money(L.det.moras)+'</b></div><div><span>Fondo ganador</span><b>'+money(L.det.fondoGan)+'</b></div>'+(L.det.otros?'<div><span>Otros ingresos</span><b>'+money(L.det.otros)+'</b></div>':'')+'<div><span>Pozo acumulado</span><b>'+money(L.pozo)+'</b></div></div></div>';
   var nr=recordatorios().length,sp=sopPend().length;
   o+='<div class="bigs"><button class="pri" data-act="lote"><span>✅</span><span>Registrar pagos del mes<small>Marca varios socios a la vez</small></span></button><button data-act="tab" data-v="soportes"><span>🧾</span><span>Soportes'+(sp?' ('+sp+' por revisar)':'')+'<small>Fotos de pagos que subieron los socios</small></span></button><button data-act="tab" data-v="recordar"><span>💬</span><span>Recordatorios'+(nr?' ('+nr+')':'')+'<small>Avisos de pago por WhatsApp</small></span></button></div>';
   o+=boteCard(true);
@@ -1369,7 +1369,7 @@ function aAjustes(){
   return '<h2>Ajustes de la temporada</h2><form data-form="ajustes" class="card">'+f('nombre','Nombre de la temporada',c.nombre,'text')+f('inicio','Fecha de inicio',c.inicio,'date')+f('diaPago','Día máximo de pago de la cuota',c.diaPago)+f('cuotaMin','Cuota mínima',c.cuotaMin)+f('intSocio','Interés mensual para socios (%)',c.intSocio)+f('intExterno','Interés mensual para externos (%)',c.intExterno)+f('multTope','Tope de préstamo: veces la cuota mensual',c.multTope)+sel('multaModo','Las multas se cobran por',[['dia','Día de atraso'],['mes','Mes de atraso (un mes o fracción)']],c.multaModo||'dia')+f('multaCuota','Valor de la multa por cuota atrasada (por cada '+multaTxt()+')',c.multaCuota)+f('multaInteres','Valor de la multa por interés atrasado (por cada '+multaTxt()+')',c.multaInteres)+f('comision','Comisión de administración por socio',c.comision)+f('precioNum','Precio de cada número del fondo',c.precioNum)+f('pctPremio','Porcentaje del recaudo que va al premio (%)',c.pctPremio)+sel('baseReparto','Reparto de utilidades según',[['ahorro','Ahorro acumulado'],['cuota','Cuota mensual']],c.baseReparto)+f('gastosEnvio','Gastos de envío sobre cada desembolso (%), 0 si no aplica',c.gastosEnvio)+sel('cobrarMoraInteres','Cobrar mora por intereses atrasados',[['si','Sí'],['no','No']],c.cobrarMoraInteres===false?'no':'si')+f('diaSorteo','Día del mes del sorteo',c.diaSorteo)+f('adminPin','Clave de administrador',c.adminPin,'text')+f('hoySim','Fecha simulada (solo para demos; vacío = fecha real)',c.hoySim,'date')+'<div class="row mt"><button class="btn primary">Guardar ajustes</button><button type="button" class="btn" data-act="gensorteos">Generar sorteos (6, cada 2 meses)</button></div><p class="help">Cambiar un valor aquí recalcula todo. Revisa intereses y fondo ganador con un abogado o contador.</p></form>'+otrosCard();
 }
 function otrosCard(){
-  var o='<div class="card"><div class="row sp"><h3>Otros ingresos a utilidades</h3><button class="btn small" data-act="addotro">+ Agregar</button></div><p class="help">Para polla, bingo u otras actividades: anota solo lo que queda para utilidades.</p>';
+  var o='<div class="card"><div class="row sp"><h3>Otros ingresos a utilidades</h3><button class="btn small" data-act="addotro">+ Agregar</button></div><p class="help">Para otras actividades (rifas, eventos…): anota solo lo que queda para utilidades.</p>';
   if(!S.otros.length)return o+'<p class="muted">Sin registros.</p></div>';
   o+='<div class="list">';S.otros.forEach(function(x,i){o+='<div class="it"><div>'+esc(x.concepto)+'<small>'+fmtFecha(x.fecha)+'</small></div><div class="row"><b>'+money(x.monto)+'</b><button class="btn small danger" data-act="delotro" data-i="'+i+'">Quitar</button></div></div>';});
   return o+'</div></div>';
@@ -1521,7 +1521,7 @@ var A={
  wa:function(el){var so=socioById(+el.dataset.id);var t=resumenTexto(so);var tel=(so.tel||'').replace(/\D/g,'');
   modal('Resumen para '+so.nombre,'<pre style="white-space:pre-wrap;font:inherit;background:#FAF6EC;border-radius:10px;padding:12px">'+esc(t)+'</pre>'+(tel?'':'<p class="help">Este socio no tiene teléfono; copia el texto.</p>'),[CANCEL,{label:'Copiar',fn:function(){try{navigator.clipboard.writeText(t);}catch(e){}return false;}},{label:'Abrir WhatsApp',cls:'primary',fn:function(){window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(t),'_blank');}}]);},
  csv:function(){var L=liquidacion();var rows=[['Socio','Nombre','Ahorro','Utilidad estimada','Capital pendiente','Interes pendiente','Mora pendiente','Comision','Gastos de envio','Neto estimado']];L.filas.forEach(function(f){rows.push([f.socio.id,f.socio.nombre,f.ahorro,Math.round(f.utilidad),f.capital,f.interes,f.mora,f.comision,f.envio,Math.round(f.neto)]);});download('liquidacion.csv','﻿'+rows.map(function(r){return r.map(function(x){return '"'+String(x).replace(/"/g,'""')+'"';}).join(';');}).join('\n'),'text/csv');},
- addotro:function(){modal('Ingreso a utilidades',fld('fecha','Fecha',today(),'date')+fld('concepto','Concepto (ej.: Polla enero)','')+fld('monto','Monto que va a utilidades','','number'),[CANCEL,{label:'Agregar',cls:'primary',fn:function(v){var m=num(v.monto);if(!v.concepto.trim()||m<=0)return false;S.otros.push({fecha:v.fecha,concepto:v.concepto.trim(),monto:m});save();render();}}]);},
+ addotro:function(){modal('Ingreso a utilidades',fld('fecha','Fecha',today(),'date')+fld('concepto','Concepto (ej.: Rifa de diciembre)','')+fld('monto','Monto que va a utilidades','','number'),[CANCEL,{label:'Agregar',cls:'primary',fn:function(v){var m=num(v.monto);if(!v.concepto.trim()||m<=0)return false;S.otros.push({fecha:v.fecha,concepto:v.concepto.trim(),monto:m});save();render();}}]);},
  delotro:function(el){S.otros.splice(+el.dataset.i,1);save();render();},
  gensorteos:function(){generarSorteos(S);save();render();alert('Sorteos listos.');},
 export:function(){S.cfg.ultimaCopia=today();save();download('la-cosecha-copia.json',JSON.stringify(S,null,1),'application/json');},
