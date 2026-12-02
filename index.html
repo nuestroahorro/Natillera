@@ -245,6 +245,7 @@ function logDiff(){
 function save(){try{logDiff();}catch(e){}if(SERVER_URL){srvSave();return;}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){memSave=JSON.stringify(S);}}
 
 /* ========== cálculos ========== */
+function sociosAZ(){return (S.socios||[]).slice().sort(function(a,b){return String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{sensitivity:'base'});});}
 function socioById(id){return S.socios.filter(function(x){return x.id===id;})[0]||(S.dir&&S.dir[id])||undefined;}
 function esDir(id){return !!(S.dir&&S.dir[id])&&!S.socios.some(function(x){return x.id===id;});}
 function multaU(d){return S.cfg.multaModo==='mes'?Math.ceil(d/30):d;}
@@ -298,7 +299,7 @@ function liquidacion(){
   var h=hoy();var fc=fondoCalc();
   var intPag=0,moraC=0,moraP=0,capPend=0,desemb=0,abon=0,multasCuota=0,multasCuotaPend=0,cuotas=0;
   S.prestamos.forEach(function(p){var i=prestamoInfo(p,h);intPag+=i.interesPagado;moraC+=i.moraCobrada;capPend+=i.capitalPendiente;desemb+=p.capital;abon+=i.abonado;});
-  var filas=S.socios.map(function(so){
+  var filas=sociosAZ().map(function(so){
     var ah=ahorroSocio(so.id),mp=0,mpend=0;
     for(var i=0;i<S.cfg.meses;i++){var ci=cuotaInfo(so.id,i,h);if(ci.pagada){multasCuota+=ci.multa;}else if(ci.estado==='vencida'){mpend+=ci.multa;}}
     multasCuotaPend+=mpend;cuotas+=ah;
@@ -803,7 +804,7 @@ function estadoTexto(sid){var L=liquidacion(),f=L.filas.filter(function(x){retur
 function waBtn(tel,txt,label){return '<a class="btn small" target="_blank" rel="noopener" href="'+esc(waUrl(tel,txt))+'">'+label+'</a>';}
 
 
-function loteLista(m){return S.socios.filter(function(x){return !x.retirado&&!S.pagos[x.id+'|'+m];}).map(function(x){return '<label class="chk"><input type="checkbox" name="s_'+x.id+'" checked><span class="t"><b>'+esc(x.nombre)+'</b><small>'+money(x.cuota)+'</small></span></label>';}).join('')||'<p class="help">Todos los socios ya pagaron ese mes.</p>';}
+function loteLista(m){return sociosAZ().filter(function(x){return !x.retirado&&!S.pagos[x.id+'|'+m];}).map(function(x){return '<label class="chk"><input type="checkbox" name="s_'+x.id+'" checked><span class="t"><b>'+esc(x.nombre)+'</b><small>'+money(x.cuota)+'</small></span></label>';}).join('')||'<p class="help">Todos los socios ya pagaron ese mes.</p>';}
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.name==='lotemes'){var b=document.getElementById('lotebox');if(b)b.innerHTML=loteLista(+t.value);}});
 
 
@@ -833,11 +834,11 @@ function avanceSvg(so,pagadas){
 function estadoSocio(x){return x.retirado?'<span class="chip bad">Inactivo · retirado</span>':(x.liquidado?'<span class="chip ok">Activo · liquidado</span>':'<span class="chip ok">Activo</span>');}
 function aVinc(){
   var o='<h2>Vinculaciones</h2><p class="help">Solo tú ves esta pestaña. Aquí controlas desde y hasta cuándo es socio cada persona, y liquidas su periodo.</p><div class="tw"><table><tr><th>Socio</th><th>Cédula</th><th>Estado</th><th>Vinculado desde</th><th>Hasta</th><th></th></tr>';
-  S.socios.forEach(function(x){var pe=(x.periodos||[]).slice(-1)[0]||{ingreso:S.cfg.inicio};
+  sociosAZ().forEach(function(x){var pe=(x.periodos||[]).slice(-1)[0]||{ingreso:S.cfg.inicio};
     o+='<tr><td>'+esc(x.nombre)+'</td><td>'+esc(x.cedula||'—')+'</td><td>'+estadoSocio(x)+(x.liquidado?'<small class="muted"> '+fmtFecha(x.liquidado.fecha)+'</small>':'')+'</td><td>'+fmtFecha(pe.ingreso)+((x.periodos||[]).length>1?' <span class="chip warn">reincorporado</span>':'')+'</td><td>'+(pe.retiro?fmtFecha(pe.retiro):'—')+'</td><td>'+
     (x.retirado?'<button class="btn small primary" data-act="reingreso" data-id="'+x.id+'">Reincorporar</button>':((x.liquidado?'<button class="btn small" data-act="pdfliq" data-id="'+x.id+'">Ver liquidación</button> <button class="btn small" data-act="notaliq" data-id="'+x.id+'">Editar nota</button> ':'<button class="btn small primary" data-act="liquidar" data-id="'+x.id+'">Liquidar</button> ')+'<button class="btn small danger" data-act="retirar" data-id="'+x.id+'">Retirar</button>'))+'</td></tr>';});
   o+='</table></div>';
-  var hv=[];S.socios.forEach(function(x){(x.periodos||[]).forEach(function(pe,i){hv.push('<div class="it"><div><b>'+esc(x.nombre)+'</b><small>'+(i>0?'Reincorporado':'Vinculado')+' el '+fmtFecha(pe.ingreso)+(pe.retiro?' · Retirado el '+fmtFecha(pe.retiro)+(pe.monto!=null?' · devuelto '+money(pe.monto):''):' · activo')+'</small></div><button class="btn small" data-act="editper" data-id="'+x.id+'" data-i="'+i+'">Editar fechas</button></div>');});});
+  var hv=[];sociosAZ().forEach(function(x){(x.periodos||[]).forEach(function(pe,i){hv.push('<div class="it"><div><b>'+esc(x.nombre)+'</b><small>'+(i>0?'Reincorporado':'Vinculado')+' el '+fmtFecha(pe.ingreso)+(pe.retiro?' · Retirado el '+fmtFecha(pe.retiro)+(pe.monto!=null?' · devuelto '+money(pe.monto):''):' · activo')+'</small></div><button class="btn small" data-act="editper" data-id="'+x.id+'" data-i="'+i+'">Editar fechas</button></div>');});});
   (S.liquidaciones||[]).forEach(function(q){hv.push('<div class="it"><div><b>'+esc(q.nombre)+'</b><small>Liquidado el '+fmtFecha(q.fecha)+' · '+esc(q.temporada)+' · pagado '+money(q.monto)+'</small></div></div>');});
   return o+'<div class="card"><h3>Registro de vinculaciones, retiros y liquidaciones</h3><div class="list">'+hv.join('')+'</div></div>';
 }
@@ -877,7 +878,7 @@ function ganadoresCard(adm){
     return '<div class="trf'+(x.estado==='confirmar'?' mute':'')+'"><div class="med">'+ganIco(x.evento)+'</div><div style="flex:1;min-width:0"><div class="tp">'+fmtFecha(x.fecha)+' · '+esc(x.evento)+'</div><div class="nm">'+esc(s?s.nombre:'Ganador por confirmar')+(x.numero?'<span class="bola">'+esc(x.numero)+'</span>':'')+'</div><div class="pr">'+(x.premio?money(x.premio):'Valor por confirmar')+'</div><span class="chip '+e[0]+'" style="margin-top:4px">'+e[1]+'</span>'+(adm?' <button class="btn small" data-act="ganedit" data-id="'+x.id+'">Editar</button>':'')+(x.nota?'<div class="ob">📝 '+esc(x.nota)+'</div>':'')+'</div></div>';}).join('');
   return o+'</div>';
 }
-function ganForm(x){var so=[['','Por confirmar']].concat(S.socios.map(function(s){return [s.id,s.nombre];}));
+function ganForm(x){var so=[['','Por confirmar']].concat(sociosAZ().map(function(s){return [s.id,s.nombre];}));
   return fld('fecha','Fecha',x.fecha||today(),'date')+fld('evento','Evento (Fondo ganador, Sorteo final…)',x.evento||'Fondo ganador')+fld('numero','Número ganador (opcional)',x.numero||'')+sel('socio','Ganador',so,x.socio||'')+fld('premio','Valor del premio',x.premio||'','number')+sel('estado','Estado',[['pagado','Pagado'],['cruce','Cruce de cuentas'],['pendiente','Pago por confirmar'],['confirmar','Ganador por confirmar']],x.estado||'pagado')+fld('nota','Nota (opcional)',x.nota||'');}
 function ganSave(x,v){x.fecha=v.fecha||x.fecha;x.evento=(v.evento||'').trim()||'Premio';x.numero=(v.numero||'').trim()||undefined;x.socio=v.socio?+v.socio:null;x.premio=num(v.premio)||0;x.estado=v.estado;x.nota=(v.nota||'').trim()||undefined;}
 
@@ -907,7 +908,7 @@ function benefTab(so){return '<h2>Mis beneficiarios</h2><p class="help">Si algú
 function benefEstado(s){var n=benefArr(s).length,t=benefSum(s);return !n?'sin':(t<100?'falta':'ok');}
 function benefChip(s){var e=benefEstado(s);return e==='ok'?'<span class="chip ok">✓ Beneficiarios incluidos</span>':e==='sin'?'<span class="chip bad">Sin beneficiarios</span>':'<span class="chip warn">Falta '+(100-benefSum(s))+'%</span>';}
 function aBenef(){
-  var act=S.socios.filter(function(x){return !x.retirado;});var c={ok:0,falta:0,sin:0};act.forEach(function(x){c[benefEstado(x)]++;});
+  var act=sociosAZ().filter(function(x){return !x.retirado;});var c={ok:0,falta:0,sin:0};act.forEach(function(x){c[benefEstado(x)]++;});
   var f=ui.bfil||'todos';
   var o='<h2>Beneficiarios</h2><p class="help">Solo tú los ves. Escribe en el buscador para encontrar a un socio y toca su nombre para ver o corregir sus beneficiarios. Si falleciera un socio, su ahorro se reparte entre ellos según el porcentaje indicado.</p>';
   o+='<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">'+
@@ -958,7 +959,7 @@ function cierreSocio(sid){
 }
 function cierreAdmin(){
   var d=cierreAviso();if(d===null)return '';var n=0,o='';
-  S.socios.forEach(function(s){if(s.retirado||s.liquidado)return;var it=cierrePend(s.id);if(it.length){n++;o+='<div class="alert bad"><b>'+esc(s.nombre)+'</b><br>• '+it.map(esc).join('<br>• ')+'<div class="row mt"><button class="btn small" data-act="avisocierre" data-id="'+s.id+'">Avisar en la app</button> '+waBtn(s.tel,'Hola '+s.nombre.split(' ')[0]+', la natillera cierra el '+fmtFecha(finTemporada())+'. Te falta dejar al día: '+it.join('; ')+'.','Avisar por WhatsApp')+'</div></div>';}});
+  sociosAZ().forEach(function(s){if(s.retirado||s.liquidado)return;var it=cierrePend(s.id);if(it.length){n++;o+='<div class="alert bad"><b>'+esc(s.nombre)+'</b><br>• '+it.map(esc).join('<br>• ')+'<div class="row mt"><button class="btn small" data-act="avisocierre" data-id="'+s.id+'">Avisar en la app</button> '+waBtn(s.tel,'Hola '+s.nombre.split(' ')[0]+', la natillera cierra el '+fmtFecha(finTemporada())+'. Te falta dejar al día: '+it.join('; ')+'.','Avisar por WhatsApp')+'</div></div>';}});
   return '<h3 class="mt">Cierre de la temporada · '+fmtFecha(finTemporada())+' ('+(d>0?'faltan '+d+' días':d===0?'es hoy':'ya pasó')+')</h3>'+(n?'<p class="help">'+n+' socio(s) con pendientes antes del reparto del 1 al 10 de diciembre. Los préstamos no pasan al año siguiente.</p>'+o:'<div class="alert ok">Todos los socios están al día para el cierre.</div>');
 }
 function art8Alertas(){
@@ -1051,7 +1052,7 @@ function aAlertas(){var a=alertasAdmin();return '<h2>Alertas</h2>'+(a.n?'<p clas
 function linkApp(){try{if(/^https?:/.test(location.protocol))return location.origin+location.pathname;}catch(e){}return '';}
 function recordatorios(){
   var h=hoy(),dias=S.cfg.recordarDias==null?2:+S.cfg.recordarDias,out=[];
-  S.socios.forEach(function(so){if(so.retirado)return;
+  sociosAZ().forEach(function(so){if(so.retirado)return;
     for(var i=0;i<S.cfg.meses;i++){var ci=cuotaInfo(so.id,i,h);if(ci.pagada)continue;var d=diff(h,ci.due);
       if(ci.estado==='vencida')out.push({so:so,tipo:'cuota',venc:true,txt:'tu pago mensual de '+mesLabel(i)+' ('+money(so.cuota)+') venció el '+fmtFecha(ci.due)+'. Lleva una multa de '+money(ci.multa)+' hasta hoy',det:'Pago mensual de '+mesLabel(i)+' · venció el '+fmtFecha(ci.due)});
       else if(d>=0&&d<=dias)out.push({so:so,tipo:'cuota',venc:false,txt:'tu pago mensual de '+mesLabel(i)+' ('+money(so.cuota)+') vence '+(d===0?'hoy':(d===1?'mañana':'el '+fmtFecha(ci.due))),det:'Pago mensual de '+mesLabel(i)+' · vence '+(d===0?'hoy':(d===1?'mañana':'el '+fmtFecha(ci.due)))});}});
@@ -1105,7 +1106,7 @@ function editarPago(p,cual,i){
      {label:'Guardar',cls:'primary',fn:function(v){var m=num(v.monto);if(m<=0||!v.fecha){alert('Escribe una fecha y un valor mayor que cero.');return false;}var antes=money(x.monto)+' ('+fmtFecha(x.fecha)+')';x.fecha=v.fecha;x.monto=m;revSaldado(p);logAdm('Corrigió un '+nom+' en '+codigoBase(p)+' ('+nombrePrest(p)+'): '+antes+' → '+money(m)+' ('+fmtFecha(v.fecha)+')');save();render();}}]);
 }
 function editarPrestamo(p){
-  var cod=[['','— Ninguno —']].concat(S.socios.filter(function(s){return s.id!==p.socio;}).map(function(s){return [s.id,s.id+'. '+s.nombre];}));
+  var cod=[['','— Ninguno —']].concat(sociosAZ().filter(function(s){return s.id!==p.socio;}).map(function(s){return [s.id,s.id+'. '+s.nombre];}));
   modal('Editar préstamo '+codigoBase(p),'<p class="help">'+esc(nombrePrest(p))+'. Los pagos de interés y abonos no se tocan.</p>'+fld('fecha','Fecha de desembolso',p.fecha,'date')+fld('capital','Capital prestado',p.capital,'number','inputmode="numeric"')+fld('tasa','Interés mensual (%)',p.tasa,'number','step="0.1"')+sel('cod','Codeudor (socio)',cod,p.codeudor||''),
     [CANCEL,{label:'Guardar',cls:'primary',fn:function(v){var cap=num(v.capital),t=num(v.tasa);if(cap<=0||t<0||!v.fecha){alert('Revisa la fecha, el capital y el interés.');return false;}
       var ch=[];if(v.fecha!==p.fecha)ch.push('fecha '+fmtFecha(p.fecha)+' → '+fmtFecha(v.fecha));if(cap!==p.capital)ch.push('capital '+money(p.capital)+' → '+money(cap));if(t!==+p.tasa)ch.push('interés '+p.tasa+' % → '+t+' %');var nc=v.cod?+v.cod:null;if((p.codeudor||null)!==nc)ch.push('codeudor');
@@ -1343,14 +1344,14 @@ function aResumen(){
 }
 function aSocios(){
   var o='<div class="row sp"><h2>Socios</h2><div class="row"><button class="btn" data-act="impsocios">Importar lista</button><button class="btn primary" data-act="addsocio">+ Agregar socio</button></div></div><div class="tw"><table><tr><th>Socio</th><th>Cédula</th><th>Correo</th><th>Usuario</th><th>Vinculado desde</th><th>Cuota mensual</th><th>Teléfono</th><th>Cuenta (solo admin)</th><th>PIN</th><th></th></tr>';
-  S.socios.forEach(function(s){if(s.retirado){o+='<tr style="opacity:.6"><td>'+s.id+'. '+esc(s.nombre)+'</td><td>'+esc(s.cedula||'—')+'</td><td>'+esc(s.correo||'—')+'</td><td></td><td colspan="4"><span class="chip mute">Retirado el '+fmtFecha(s.retirado.fecha)+'</span> Devuelto: '+money(s.retirado.monto)+'</td><td><button class="btn small primary" data-act="reingreso" data-id="'+s.id+'">Reincorporar</button></td></tr>';return;}o+='<tr><td>'+s.id+'. '+esc(s.nombre)+'</td><td>'+esc(s.cedula||'—')+'</td><td>'+esc(s.correo||'—')+'</td><td>'+esc(usuarioDe(s))+'</td><td>'+fmtFecha(((s.periodos||[]).slice(-1)[0]||{}).ingreso||S.cfg.inicio)+((s.periodos||[]).length>1?' <span class="chip warn">reincorporado</span>':'')+'</td><td>'+money(s.cuota)+'</td><td>'+esc(s.tel||'—')+'</td><td>'+cuentaHtml(s)+'</td><td>'+(s.pinSet?'<span class="chip ok">Creado por el socio</span>':esc(pinDe(s)||'—')+' <span class="chip warn">temporal</span>')+'</td><td><button class="btn small" data-act="editsocio" data-id="'+s.id+'">Editar</button> '+waBtn(s.tel,estadoTexto(s.id),'Enviar estado')+' <button class="btn small danger" data-act="retirar" data-id="'+s.id+'">Retirar</button> '+(s.pinSet?'<button class="btn small" data-act="resetpin" data-id="'+s.id+'">Restablecer PIN</button>':'')+'</td></tr>';});
+  sociosAZ().forEach(function(s){if(s.retirado){o+='<tr style="opacity:.6"><td>'+s.id+'. '+esc(s.nombre)+'</td><td>'+esc(s.cedula||'—')+'</td><td>'+esc(s.correo||'—')+'</td><td></td><td colspan="4"><span class="chip mute">Retirado el '+fmtFecha(s.retirado.fecha)+'</span> Devuelto: '+money(s.retirado.monto)+'</td><td><button class="btn small primary" data-act="reingreso" data-id="'+s.id+'">Reincorporar</button></td></tr>';return;}o+='<tr><td>'+s.id+'. '+esc(s.nombre)+'</td><td>'+esc(s.cedula||'—')+'</td><td>'+esc(s.correo||'—')+'</td><td>'+esc(usuarioDe(s))+'</td><td>'+fmtFecha(((s.periodos||[]).slice(-1)[0]||{}).ingreso||S.cfg.inicio)+((s.periodos||[]).length>1?' <span class="chip warn">reincorporado</span>':'')+'</td><td>'+money(s.cuota)+'</td><td>'+esc(s.tel||'—')+'</td><td>'+cuentaHtml(s)+'</td><td>'+(s.pinSet?'<span class="chip ok">Creado por el socio</span>':esc(pinDe(s)||'—')+' <span class="chip warn">temporal</span>')+'</td><td><button class="btn small" data-act="editsocio" data-id="'+s.id+'">Editar</button> '+waBtn(s.tel,estadoTexto(s.id),'Enviar estado')+' <button class="btn small danger" data-act="retirar" data-id="'+s.id+'">Retirar</button> '+(s.pinSet?'<button class="btn small" data-act="resetpin" data-id="'+s.id+'">Restablecer PIN</button>':'')+'</td></tr>';});
   return o+'</table></div><p class="help">El usuario es el nombre de pila. En su primer ingreso, cada socio entra con los últimos 4 dígitos de su celular y crea su propio PIN de 6 dígitos; tú no lo ves y puedes restablecerlo. En la versión real, el servidor bloqueará los intentos repetidos.</p>';
 }
 function aCuotas(){
   var h=hoy();var o='<div class="row sp"><h2>Pagos mensuales</h2><button class="btn primary" data-act="lote">Registrar varios pagos</button></div><p class="help">Toca una casilla para registrar o quitar un pago, o usa el botón para marcar varios socios a la vez.</p><div class="tw"><table><tr><th>Socio</th>';
   for(var i=0;i<S.cfg.meses;i++)o+='<th>'+mesCorto(i)+'</th>';
   o+='</tr>';
-  S.socios.forEach(function(s){o+='<tr><td>'+s.id+'. '+esc(s.nombre)+'</td>';
+  sociosAZ().forEach(function(s){o+='<tr><td>'+s.id+'. '+esc(s.nombre)+'</td>';
     for(var i=0;i<S.cfg.meses;i++){var ci=cuotaInfo(s.id,i,h);var txt=ci.estado==='ok'?'✓ '+fmtFecha(ci.fecha).replace(/ \d{4}$/,''):ci.estado==='tarde'?fmtFecha(ci.fecha).replace(/ \d{4}$/,'')+' +'+ci.mora+'d':ci.estado==='vencida'?'vencida +'+ci.mora+'d':ci.estado==='porpagar'?'por pagar':'·';
       var cl=ci.estado==='ok'?'ok':ci.estado==='tarde'?'warn':ci.estado==='vencida'?'bad':ci.estado==='porpagar'?'warn':'mute';
       o+='<td class="cell" data-act="cuota" data-s="'+s.id+'" data-m="'+i+'"><span class="chip '+cl+'">'+txt+'</span></td>';}
@@ -1451,7 +1452,7 @@ var A={
     if(!v){modal('Reservar el número '+k,'<p>Se reserva a tu nombre. Queda pendiente hasta que pagues '+money(S.cfg.precioNum)+' al administrador.</p>',[CANCEL,{label:'Reservar',cls:'primary',fn:function(){if(sr.numeros[k])return false;sr.numeros[k]={socio:ui.user.id,pagado:false};save();render();}}]);}
     else if(v.socio===ui.user.id&&!v.pagado){modal('Número '+k,'<p>Está reservado a tu nombre y aún no se ha pagado.</p>',[CANCEL,{label:'Cancelar reserva',cls:'danger',fn:function(){delete sr.numeros[k];save();render();}}]);}
     return;}
-  var opts=[['','— Libre —']].concat(S.socios.map(function(s){return [s.id,s.id+'. '+s.nombre];}));
+  var opts=[['','— Libre —']].concat(sociosAZ().map(function(s){return [s.id,s.id+'. '+s.nombre];}));
   modal('Número '+k,sel('socio','Asignado a',opts,v?v.socio:'')+'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="pagado" '+(v&&v.pagado?'checked':'')+'> Pagado ('+money(S.cfg.precioNum)+')</label>',
    [CANCEL,{label:'Guardar',cls:'primary',fn:function(f){if(!f.socio){delete sr.numeros[k];}else sr.numeros[k]={socio:+f.socio,pagado:!!f.pagado};save();render();}}]);},
  clearres:function(){var cur=fondoCalc().lista.filter(function(x){return x.sorteo.id===ui.sorteo;})[0];cur.sorteo.resultado=null;cur.sorteo.pago=null;cur.sorteo.anunciado=false;S.notifs=(S.notifs||[]).filter(function(n){return !(n.tipo==='fondo'&&n.sorteo===cur.sorteo.id);});save();render();},
@@ -1463,7 +1464,7 @@ var A={
   benedit:function(el){var so=socioById(+el.dataset.s),i=+el.dataset.i;if(!so||!benefPuede(so.id)||!benefArr(so)[i])return;modal('Editar beneficiario',benefCampos(so.beneficiarios[i]),[CANCEL,{label:'Guardar',cls:'primary',fn:function(v){var b=benefLeer(v,so,i);if(!b)return false;so.beneficiarios=so.beneficiarios.slice();so.beneficiarios[i]=b;save();render();}}]);},
   benquitar:function(el){var so=socioById(+el.dataset.s),i=+el.dataset.i;if(!so||!benefPuede(so.id)||!benefArr(so)[i])return;if(!confirm('¿Quitar a '+so.beneficiarios[i].nombre+' de los beneficiarios?'))return;so.beneficiarios=so.beneficiarios.filter(function(x,k){return k!==i;});save();render();},
   editsocio:function(el){var s=socioById(+el.dataset.id);modal('Socio '+s.id,fld('nombre','Nombre',s.nombre)+fld('usuario','Usuario para ingresar',s.usuario||'')+fld('cuota','Cuota mensual',s.cuota,'number')+fld('cedula','Cédula',s.cedula||'','text','inputmode="numeric"')+fld('correo','Correo electrónico',s.correo||'','email')+fld('tel','Teléfono',s.tel,'tel')+fld('ingreso','Vinculado desde',((s.periodos||[]).slice(-1)[0]||{}).ingreso||S.cfg.inicio,'date')+fld('pin','PIN (vacío = últimos 4 dígitos del celular)',s.pin||'')+'<h4 style="margin:14px 0 2px">Cuenta para consignarle (solo la ves tú)</h4>'+fld('banco','Banco o billetera (cuenta para consignarle)',(s.cuenta||{}).banco||'')+sel('tipoc','Tipo de cuenta',[['Ahorros','Ahorros'],['Corriente','Corriente'],['Billetera','Billetera']],(s.cuenta||{}).tipo||'Ahorros')+fld('numc','Número de cuenta',(s.cuenta||{}).numero||'')+fld('titc','Titular de la cuenta (si es otra persona, escríbelo)',(s.cuenta||{}).titular||'')+fld('cedt','Cédula del titular',(s.cuenta||{}).cedTitular||'','text','inputmode="numeric"'),[CANCEL,{label:'Eliminar',cls:'danger',fn:function(){if((s.periodos||[]).some(function(q){return q.retiro;})||(s.periodos||[]).length>1){alert('Este socio tiene retiros registrados y no se puede eliminar.');return false;}if(!confirm('¿Eliminar a '+s.nombre+' y sus pagos?'))return false;S.socios=S.socios.filter(function(x){return x.id!==s.id;});Object.keys(S.pagos).forEach(function(k){if(k.split('|')[0]==String(s.id))delete S.pagos[k];});save();render();}},{label:'Guardar',cls:'primary',fn:function(v){var nu0=(v.usuario||'').trim();if(nu0&&usuarioOcupadoLocal(nu0,s.id)){alert('Ese usuario ya lo usa otro socio. Elige otro.');return false;}s.nombre=v.nombre.trim()||s.nombre;s.cuota=Math.max(S.cfg.cuotaMin,num(v.cuota));s.tel=v.tel.trim();s.cedula=(v.cedula||'').replace(/\D/g,'')||undefined;s.correo=(v.correo||'').trim()||undefined;s.usuario=v.usuario.trim()||undefined;s.pin=v.pin.trim()||undefined;s.cuenta=(v.numc||'').trim()?{banco:(v.banco||'').trim(),tipo:v.tipoc,numero:v.numc.trim(),titular:(v.titc||'').trim()||s.nombre,cedTitular:(v.cedt||'').replace(/\D/g,'')||undefined}:undefined;if(v.ingreso&&s.periodos&&s.periodos.length)s.periodos[s.periodos.length-1].ingreso=v.ingreso;save();render();}}]);},
- addprest:function(){var opts=S.socios.map(function(s){return [s.id,s.id+'. '+s.nombre];}).concat([['ext','Persona externa']]);var cod=[['','— Ninguno —']].concat(S.socios.map(function(s){return [s.id,s.id+'. '+s.nombre];}));
+ addprest:function(){var opts=sociosAZ().map(function(s){return [s.id,s.id+'. '+s.nombre];}).concat([['ext','Persona externa']]);var cod=[['','— Ninguno —']].concat(sociosAZ().map(function(s){return [s.id,s.id+'. '+s.nombre];}));
   ui.viabSolicitud=false;modal('Nuevo préstamo',sel('quien','Prestatario',opts,S.socios[0]?S.socios[0].id:'')+fld('ext','Nombre (si es persona externa)')+sel('cod','Codeudor (socio)',cod,'')+fld('capital','Capital','','number')+'<div id="viab" class="mt"></div>'+fld('fecha','Fecha de desembolso',today(),'date')+fld('tasa','Interés mensual (%)',S.cfg.intSocio,'number','step="0.1"')+'<p class="help">Socios: '+S.cfg.intSocio+' %, externos: '+S.cfg.intExterno+' % según el reglamento.</p>',
    [CANCEL,{label:'Guardar',cls:'primary',fn:function(v){var cap=num(v.capital);if(cap<=0)return false;var ext=v.quien==='ext';if(ext&&!v.cod){alert('Una persona externa necesita un socio codeudor.');return false;}
     var vb=viabilidad(ext?null:+v.quien,cap,v.cod?+v.cod:null);if(!vb.ok){alert(vb.estado==='cod_corto'?'El cupo del codeudor no alcanza. Máximo con él: '+money(vb.maxCon)+'.':(ext?'Una persona externa necesita un codeudor.':'Supera el cupo del socio ('+money(vb.maxSolo)+'). Necesita un socio codeudor.'));return false;}
