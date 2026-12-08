@@ -847,21 +847,21 @@ function mSoportes(so){
   var l=(S.soportes||[]).filter(function(x){return x.socio===so.id;}).sort(function(a,b){return b.id-a.id;});
   var o='<div class="row sp"><h2>Soportes de pago</h2><button class="btn primary" data-act="sopnuevo">+ Subir soporte</button></div><p class="help">Opcional. Sube la foto de tu transferencia y el administrador registra el pago. Aquí no se paga.</p>';
   if(!l.length)return o+'<div class="card muted">Aún no has subido soportes.</div>';
-  return o+'<div class="card list">'+l.map(function(x){return '<div class="it" style="align-items:flex-start"><div style="display:flex;gap:12px"><img class="thumb" src="'+x.img+'" data-act="verimg" data-id="'+x.id+'" alt="Soporte"><div><b>'+money(x.total)+'</b><small>'+fmtFecha(x.fecha)+'</small>'+x.items.map(function(i){return '<small>'+esc(i.texto)+' · '+money(i.monto)+'</small>';}).join('')+(x.nota?'<small>'+esc(x.nota)+'</small>':'')+'</div></div>'+chipSop(x.estado)+'</div>';}).join('')+'</div>';
+  return o+'<div class="card list">'+l.map(function(x){return '<div class="it" style="align-items:flex-start"><div style="display:flex;gap:12px"><img class="thumb" '+srcSop(x)+' data-act="verimg" data-id="'+x.id+'" alt="Soporte"><div><b>'+money(x.total)+'</b><small>'+fmtFecha(x.fecha)+'</small>'+x.items.map(function(i){return '<small>'+esc(i.texto)+' · '+money(i.monto)+'</small>';}).join('')+(x.nota?'<small>'+esc(x.nota)+'</small>':'')+'</div></div>'+chipSop(x.estado)+'</div>';}).join('')+'</div>';
 }
 function sopPend(){return (S.soportes||[]).filter(function(x){return x.estado==='pendiente';});}
 function aSoportes(){
   var l=(S.soportes||[]).slice().sort(function(a,b){return b.id-a.id;});var pe=sopPend();
   var o='<h2>Soportes de pago</h2>';
   if(!l.length)return o+'<div class="card muted">Todavía no hay soportes. Cuando un socio suba uno, te llegará una notificación.</div>';
-  function fila(x){var so=socioById(x.socio)||{nombre:'—'};return '<div class="it" style="align-items:flex-start"><div style="display:flex;gap:12px"><img class="thumb" src="'+x.img+'" data-act="verimg" data-id="'+x.id+'" alt="Soporte"><div><b>'+esc(so.nombre)+'</b><small>'+money(x.total)+' · '+fmtFecha(x.fecha)+'</small>'+x.items.map(function(i){return '<small>'+esc(i.texto)+' · '+money(i.monto)+'</small>';}).join('')+(!x.items.length?'<small>Sin detalle: complétalo al revisar</small>':'')+'</div></div><div>'+(x.estado==='pendiente'?'<button class="btn small primary" data-act="soprev" data-id="'+x.id+'">Revisar</button>':chipSop(x.estado)+'<div class="pg"><button class="btn small" data-act="sopedit" data-id="'+x.id+'">Editar</button></div>')+'</div></div>';}
+  function fila(x){var so=socioById(x.socio)||{nombre:'—'};return '<div class="it" style="align-items:flex-start"><div style="display:flex;gap:12px"><img class="thumb" '+srcSop(x)+' data-act="verimg" data-id="'+x.id+'" alt="Soporte"><div><b>'+esc(so.nombre)+'</b><small>'+money(x.total)+' · '+fmtFecha(x.fecha)+'</small>'+x.items.map(function(i){return '<small>'+esc(i.texto)+' · '+money(i.monto)+'</small>';}).join('')+(!x.items.length?'<small>Sin detalle: complétalo al revisar</small>':'')+'</div></div><div>'+(x.estado==='pendiente'?'<button class="btn small primary" data-act="soprev" data-id="'+x.id+'">Revisar</button>':chipSop(x.estado)+'<div class="pg"><button class="btn small" data-act="sopedit" data-id="'+x.id+'">Editar</button></div>')+'</div></div>';}
   if(pe.length)o+='<div class="card"><h3>Por revisar ('+pe.length+')</h3><div class="list">'+pe.map(fila).join('')+'</div></div>';
   var hist=l.filter(function(x){return x.estado!=='pendiente';});if(hist.length)o+='<div class="card"><h3>Revisados</h3><div class="list">'+hist.map(fila).join('')+'</div></div>';
   return o;
 }
 function sopRevisar(id){
   var x=(S.soportes||[]).filter(function(q){return q.id===id;})[0];var so=socioById(x.socio);var h=hoy();
-  var body='<img class="bigimg" src="'+x.img+'" alt="Soporte"><p><b>'+esc(so.nombre)+'</b> transfirió <b>'+money(x.total)+'</b> el '+fmtFecha(x.fecha)+'.</p>'+fld('fechap','Fecha del pago',x.fecha,'date');
+  var body='<img class="bigimg" '+srcSop(x)+' alt="Soporte"><p><b>'+esc(so.nombre)+'</b> transfirió <b>'+money(x.total)+'</b> el '+fmtFecha(x.fecha)+'.</p>'+fld('fechap','Fecha del pago',x.fecha,'date');
   var c=sopCandidatos(so);var marcados={};x.items.forEach(function(i){marcados[(i.tipo==='cuota'?'c'+i.mes:(i.tipo==='fondo'?'f'+i.sorteo+'_'+i.num:(i.tipo==='interes'?'i'+i.prestamo:(i.tipo==='abono'?'a'+i.prestamo:(i.tipo==='total'?'t'+i.prestamo:'o')))))]=i;});
   var rows=c.map(function(k){var on=!!marcados[k.key];return {key:k.key,k:k,on:on};});
   body+='<label>Registrar estos pagos</label>';
@@ -1239,7 +1239,7 @@ function posiblesDup(p,cual,fecha,monto){var arr=cual==='i'?(p.pagosInt||[]):(p.
 function sopEditar(id){
   var x=(S.soportes||[]).filter(function(q){return q.id===id;})[0];if(!x)return;var so=socioById(x.socio)||{nombre:'—'};
   var reg=x.confirmado&&x.confirmado.reg;
-  var body='<img class="bigimg" src="'+x.img+'" alt="Soporte"><p><b>'+esc(so.nombre)+'</b> · '+money(x.total)+' · '+fmtFecha(x.fecha)+' · '+chipSop(x.estado)+'</p>';
+  var body='<img class="bigimg" '+srcSop(x)+' alt="Soporte"><p><b>'+esc(so.nombre)+'</b> · '+money(x.total)+' · '+fmtFecha(x.fecha)+' · '+chipSop(x.estado)+'</p>';
   if(x.estado==='confirmado'){
     body+='<p class="help">Registrado: '+esc((x.confirmado&&x.confirmado.detalle||[]).join(', ')||'—')+'</p>';
     body+=reg?'<p>Si te equivocaste, puedes <b>deshacer</b> lo que registró este soporte. Se quitan exactamente esos pagos y el soporte vuelve a "por revisar".</p>':'<div class="alert warn">Este soporte se confirmó antes de esta versión, así que no sé con exactitud qué pagos registró. Puedes volver a dejarlo por revisar, pero los pagos que registró se corrigen a mano: en el préstamo (botón Editar de cada pago) o en Pagos mensuales.</div>';
@@ -1557,7 +1557,7 @@ var A={
  solno:function(el){var x=S.solicitudes.filter(function(q){return q.id===+el.dataset.id;})[0];modal('Rechazar solicitud',fld('nota','Motivo para el socio (opcional)',''),[CANCEL,{label:'Rechazar',cls:'danger',fn:function(v){x.estado='rechazado';x.nota=(v.nota||'').trim();notiAdd(x.socio,'Tu solicitud de '+money(x.monto)+' fue rechazada'+(x.nota?': '+x.nota:'.'),{tipo:'sol'});save();render();}}]);},
  sopnuevo:function(){sopNuevo();},
  soprev:function(el){sopRevisar(+el.dataset.id);},
- verimg:function(el){var x=S.soportes.filter(function(q){return q.id===+el.dataset.id;})[0];modal('Soporte de pago','<img class="bigimg" src="'+x.img+'" alt="Soporte">',[{label:'Cerrar',cls:'primary'}]);},
+ verimg:function(el){var x=S.soportes.filter(function(q){return q.id===+el.dataset.id;})[0];modal('Soporte de pago','<img class="bigimg" '+srcSop(x)+' alt="Soporte">',[{label:'Cerrar',cls:'primary'}]);},
  sopsug:function(el){var m=+el.dataset.m,box=document.getElementById('sopbox');(ui.sopCS||[]).forEach(function(x,i){var e=box.querySelector('[name="k_'+x.key+'"]');if(e)e.checked=!!(m&(1<<i));});sopRecalc();},
  pagototal:function(el){var p=S.prestamos.filter(function(x){return x.id===+el.dataset.id;})[0];var h=hoy();var pi=prestamoInfo(p,h);var req=interesRequerido(p,h);
    modal('Pago total del préstamo','<p><b>'+esc(codigoBase(p))+' · '+esc(nombrePrest(p))+'</b></p><div class="list"><div class="it"><span>Capital pendiente</span><b>'+money(pi.capitalPendiente)+'</b></div><div class="it"><span>Interés del período (mes completo)</span><b>'+money(req)+'</b></div><div class="it"><span><b>Total a recibir</b></span><b>'+money(pi.capitalPendiente+req)+'</b></div></div>'+fld('fecha','Fecha del pago',h,'date'),
@@ -1640,7 +1640,10 @@ var A={
      n.__v=S.__v;S=fix(n);save();ui.tab='resumen';render();alert('Listo. La temporada anterior quedó guardada en Datos > Temporadas anteriores.');}}]);},
  verarch:function(el){var a=(S.archivo||[]).filter(function(x){return String(x.id)===el.dataset.id;})[0];if(!a)return;
    modal(a.nombre,'<p class="help">Archivada el '+fmtFecha(a.fecha)+'. Solo tú ves esto.</p><div class="tw"><table><tr><th>Socio</th><th>Ahorro</th><th>Utilidad</th><th>Deuda</th><th>Neto</th></tr>'+a.filas.map(function(f){return '<tr><td>'+esc(f.nombre)+'</td><td>'+money(f.ahorro)+'</td><td>'+money(f.utilidad)+'</td><td>'+money(f.deuda)+'</td><td><b>'+money(f.neto)+'</b></td></tr>';}).join('')+'</table></div>',[{label:'Cerrar'}]);},
- descarch:function(el){var a=(S.archivo||[]).filter(function(x){return String(x.id)===el.dataset.id;})[0];if(a)download('temporada_'+slug(a.nombre)+'.json',JSON.stringify(a.datos,null,1),'application/json');},
+ descarch:function(el){var a=(S.archivo||[]).filter(function(x){return String(x.id)===el.dataset.id;})[0];if(!a)return;
+   if(a.datos){download('temporada_'+slug(a.nombre)+'.json',JSON.stringify(a.datos,null,1),'application/json');return;}
+   if(SERVER_URL&&CRED){srvBusy(true,'Preparando la temporada…');srv({accion:'archivoDatos',usuario:'admin',pin:CRED.pin,id:a.id}).then(function(r){srvBusy(false);
+     if(r&&r.ok&&r.datos)download('temporada_'+slug(a.nombre)+'.json',JSON.stringify(r.datos,null,1),'application/json');else alert('No se pudo descargar ('+((r&&r.error)||'error')+').');}).catch(function(){srvBusy(false);alert('Sin conexión con el servidor.');});}},
  liquidar:function(el){var so=socioById(+el.dataset.id);var f=liquidacion().filas.filter(function(x){return x.socio.id===so.id;})[0];
    modal('Liquidar a '+so.nombre,'<p>Se cierra el periodo <b>'+esc(S.cfg.nombre)+'</b> de este socio con las cifras de hoy. Sigue siendo socio para la próxima temporada.</p><div class="kpis"><div class="kpi g"><span>Ahorro</span><b>'+money(f.ahorro)+'</b></div><div class="kpi o"><span>Utilidad</span><b>'+money(f.utilidad)+'</b></div><div class="kpi"><span>Deuda</span><b>'+money(f.deuda)+'</b></div><div class="kpi"><span>Neto a pagar</span><b>'+money(f.neto)+'</b></div></div>'+'<div class="alert warn"><b>Consignar a:</b><br>'+cuentaHtml(so)+'</div>'+fld('monto','Valor entregado al socio',Math.max(0,Math.round(f.neto)),'number')+fld('fecha','Fecha de la liquidación',today(),'date')+fld('nota','Nota (opcional): por qué recibe ese valor. Sale en el PDF','','text','maxlength="300"'),
    [CANCEL,{label:'Marcar como liquidado',cls:'primary',fn:function(v){var q={fecha:v.fecha,temporada:S.cfg.nombre,ahorro:f.ahorro,utilidad:f.utilidad,deuda:f.deuda,comision:f.comision,envio:f.envio,neto:f.neto,monto:num(v.monto),nota:String(v.nota||'').trim().slice(0,300)};so.liquidado=q;S.liquidaciones=S.liquidaciones||[];S.liquidaciones.push({socio:so.id,nombre:so.nombre,fecha:q.fecha,temporada:q.temporada,monto:q.monto,neto:q.neto,nota:q.nota});save();render();descargarBytes('liquidacion_'+slug(so.nombre)+'.pdf',pdfSocio(so));}}]);},
@@ -1660,7 +1663,13 @@ var A={
  addotro:function(){modal('Ingreso a utilidades',fld('fecha','Fecha',today(),'date')+fld('concepto','Concepto (ej.: Rifa de diciembre)','')+fld('monto','Monto que va a utilidades','','number'),[CANCEL,{label:'Agregar',cls:'primary',fn:function(v){var m=num(v.monto);if(!v.concepto.trim()||m<=0)return false;S.otros.push({fecha:v.fecha,concepto:v.concepto.trim(),monto:m});save();render();}}]);},
  delotro:function(el){S.otros.splice(+el.dataset.i,1);save();render();},
  gensorteos:function(){generarSorteos(S);save();render();alert('Sorteos listos.');},
-export:function(){S.cfg.ultimaCopia=today();save();download('la-cosecha-copia.json',JSON.stringify(S,null,1),'application/json');},
+export:function(){
+   if(SERVER_URL&&CRED&&ui.user&&ui.user.type==='admin'){srvBusy(true,'Preparando la copia completa…');   // v9: la copia trae también las fotos y las temporadas archivadas
+     srv({accion:'copiaCompleta',usuario:'admin',pin:CRED.pin}).then(function(r){srvBusy(false);
+       if(!r||!r.ok||!r.estado){alert('No se pudo preparar la copia ('+((r&&r.error)||'error')+'). Intenta de nuevo.');return;}
+       var o=r.estado;o.__v=S.__v;o.cfg.ultimaCopia=today();download('la-cosecha-copia.json',JSON.stringify(o,null,1),'application/json');
+       S.cfg.ultimaCopia=today();save();render();}).catch(function(){srvBusy(false);alert('Sin conexión con el servidor. No se descargó la copia.');});return;}
+   S.cfg.ultimaCopia=today();save();download('la-cosecha-copia.json',JSON.stringify(S,null,1),'application/json');},
  demo:function(){if(SERVER_URL){alert('No disponible en modo servidor.');return;}if(!confirm('Esto reemplaza los datos actuales por datos de ejemplo. ¿Seguir?'))return;S=seedDemo();save();ui.user={type:'admin'};ui.tab='resumen';render();},
  vacio:function(){if(SERVER_URL){alert('No disponible en modo servidor.');return;}if(!confirm('Esto borra TODOS los datos. ¿Seguir?'))return;var d=defaults();d.cfg.adminPin=S.cfg.adminPin;S=d;save();ui.tab='ajustes';render();}
 };
@@ -1714,8 +1723,21 @@ document.addEventListener('change',function(e){if(e.target.id==='imp'){var f=e.t
 
 /* ========== modo servidor (opcional): si window.__SERVER tiene la URL del Apps Script ========== */
 var CRED=null,SBASE=null,srvN=0;
+/* v9: las fotos de los soportes ya no vienen con los datos; se piden al servidor solo cuando se muestran */
+var IMGC={},IMGQ={},IMGF={};
+function imgPh(t){return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="160" viewBox="0 0 120 160"><rect width="120" height="160" fill="#EEF2EF"/><text x="60" y="84" font-family="sans-serif" font-size="13" fill="#6B7B70" text-anchor="middle">'+t+'</text></svg>');}
+function srcSop(x){if(x.img)return 'src="'+x.img+'"';var k=x.imgId;if(k&&IMGC[k])return 'src="'+IMGC[k]+'"';
+  if(!k||!SERVER_URL||!CRED)return 'src="'+imgPh('Sin foto')+'"';
+  IMGQ[x.id]=1;clearTimeout(srcSop.t);srcSop.t=setTimeout(cargarImgs,0);return 'src="'+imgPh('Cargando…')+'" data-sopimg="'+x.id+'"';}
+function cargarImgs(){if(!SERVER_URL||!CRED)return;var ids=Object.keys(IMGQ).filter(function(i){return !IMGF[i];});IMGQ={};
+  for(var i=0;i<ids.length;i+=4)(function(lote){lote.forEach(function(id){IMGF[id]=1;});
+    srv({accion:'imagenes',usuario:CRED.usuario,pin:CRED.pin,sops:lote.map(Number)}).then(function(r){lote.forEach(function(id){delete IMGF[id];});if(!r||!r.ok)return;
+      Object.keys(r.imgs||{}).forEach(function(id){var f=r.imgs[id];if(typeof f!=='string'||!/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(f))return;
+        var x=(S.soportes||[]).filter(function(q){return String(q.id)===String(id);})[0];if(x&&x.imgId)IMGC[x.imgId]=f;
+        document.querySelectorAll('img[data-sopimg="'+id+'"]').forEach(function(im){im.src=f;im.removeAttribute('data-sopimg');});});
+    }).catch(function(){lote.forEach(function(id){delete IMGF[id];});});})(ids.slice(i,i+4));}
 function srv(q){return fetch(SERVER_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q)}).then(function(r){return r.json();});}
-function srvBusy(on){var o=document.getElementById('srvov');if(on&&!o){o=document.createElement('div');o.id='srvov';o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-weight:700;color:#1E5A3C';o.textContent='Guardando…';document.body.appendChild(o);}else if(!on&&o)o.remove();}
+function srvBusy(on,txt){var o=document.getElementById('srvov');if(on&&!o){o=document.createElement('div');o.id='srvov';o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-weight:700;color:#1E5A3C';o.textContent=txt||'Guardando…';document.body.appendChild(o);}else if(!on&&o)o.remove();}
 function srvBase(){
   SBASE={ben:(function(){var q=ui.user&&ui.user.type==='socio'?socioById(ui.user.id):null;return JSON.stringify((q&&q.beneficiarios)||null);})(),v:S.__v,sol:S.nid.sol,sop:S.nid.sop,not:S.nid.not,cod:{},mine:{},leidaN:{},leidas:[],gan:{}};
   (S.solicitudes||[]).forEach(function(x){if(x.cod)SBASE.cod[x.id]=x.cod.estado;});
