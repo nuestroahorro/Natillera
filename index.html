@@ -720,6 +720,8 @@ function solicitudesAdmin(){
 /* ========== notificaciones ========== */
 function uKey(){return ui.user.type==='admin'?'admin':ui.user.id;}
 function notiAdd(para,texto,extra){S.notifs=S.notifs||[];var n={id:S.nid.not++,para:para,texto:texto,fecha:hoy(),leida:false};if(extra)for(var k in extra)n[k]=extra[k];S.notifs.push(n);return n;}
+function iniSocio(id){var x=socioById(id);if(!x)return '';return x.nombre.split(/\s+/).filter(Boolean).slice(0,4).map(function(w){return w.charAt(0).toUpperCase();}).join('');}
+function numsOrden(a){return a.slice().sort(function(x,y){return (+x)-(+y);});}
 function nombreCorto(id){var x=socioById(id);return x?x.nombre.split(' ').slice(0,1).join(' '):'—';}
 function notifDerivadas(para){
   var h=hoy(),out=[];
@@ -794,7 +796,7 @@ function comprimirImagen(file,cb){
 function sopCandidatos(so){
   var h=hoy(),c=[],n=0;
   for(var i=0;i<S.cfg.meses&&n<3;i++){var ci=cuotaInfo(so.id,i,h);if(!ci.pagada){n++;var tot=so.cuota+(ci.multa||0);c.push({key:'c'+i,tipo:'cuota',mes:i,monto:tot,texto:'Cuota de '+mesLabel(i),det:money(so.cuota)+(ci.multa?' + multa '+money(ci.multa):'')});}}
-  fondoCalc().lista.forEach(function(x){if(x.hecho)return;Object.keys(x.sorteo.numeros||{}).forEach(function(k){var v=x.sorteo.numeros[k];if(v&&v.socio===so.id&&!v.pagado)c.push({key:'f'+x.sorteo.id+'_'+k,tipo:'fondo',sorteo:x.sorteo.id,num:k,monto:S.cfg.precioNum,texto:'Fondo ganador · número '+k,det:'Sorteo del '+fmtFecha(x.sorteo.fecha)});});});
+  fondoCalc().lista.forEach(function(x){if(x.hecho)return;numsOrden(Object.keys(x.sorteo.numeros||{})).forEach(function(k){var v=x.sorteo.numeros[k];if(v&&v.socio===so.id&&!v.pagado)c.push({key:'f'+x.sorteo.id+'_'+k,tipo:'fondo',sorteo:x.sorteo.id,num:k,monto:S.cfg.precioNum,texto:'Fondo ganador · número '+k,det:'Sorteo del '+fmtFecha(x.sorteo.fecha)});});});
   S.prestamos.forEach(function(p){if(p.socio!==so.id)return;var pi=prestamoInfo(p,h);if(pi.capitalPendiente<=0)return;
     if(pi.interesPendiente>0)c.push({key:'i'+p.id,tipo:'interes',prestamo:p.id,monto:pi.interesPendiente,texto:'Interés del préstamo de '+money(p.capital),det:'Pendiente'});
     else if(pi.proximo)c.push({key:'i'+p.id,tipo:'interes',prestamo:p.id,monto:pi.proximo.monto,texto:'Interés del préstamo de '+money(p.capital),det:'Vence el '+fmtFecha(pi.proximo.venc)});});
@@ -1108,7 +1110,7 @@ function boteCard(compacto){
       o+='<div class="row2"><span>Con los 100 números vendidos el bote sería <b>'+money(max)+'</b></span></div>';
     }
   }else o+='<div class="sub">Ya se hicieron todos los sorteos de la temporada.</div>';
-  if(ui.user&&ui.user.type==='socio'&&nx){var mis=Object.keys(nx.sorteo.numeros||{}).filter(function(k){return nx.sorteo.numeros[k].socio===ui.user.id;});if(mis.length)o+='<div class="row2"><span>Tus números: <b>'+mis.map(function(k){return k+(nx.sorteo.numeros[k].pagado?'':'*');}).join(', ')+'</b>'+(mis.some(function(k){return !nx.sorteo.numeros[k].pagado;})?' (* sin pagar)':'')+'</span></div>';}
+  if(ui.user&&ui.user.type==='socio'&&nx){var mis=numsOrden(Object.keys(nx.sorteo.numeros||{}).filter(function(k){return nx.sorteo.numeros[k].socio===ui.user.id;}));if(mis.length)o+='<div class="row2"><span>Tus números: <b>'+mis.map(function(k){return k+(nx.sorteo.numeros[k].pagado?'':'*');}).join(', ')+'</b>'+(mis.some(function(k){return !nx.sorteo.numeros[k].pagado;})?' (* sin pagar)':'')+'</span></div>';}
   if(compacto)o+='<button class="btn" data-act="tab" data-v="fondo">Ver fondo ganador</button>';
   return o+'</div>';
 }
@@ -1407,6 +1409,18 @@ function reglamento(){
 }
 
 /* ----- fondo ganador (socio y admin) ----- */
+function detalleFondo(sr){
+  var por={};Object.keys(sr.numeros||{}).forEach(function(k){var v=sr.numeros[k];if(!v)return;(por[v.socio]=por[v.socio]||{p:[],r:[]})[v.pagado?'p':'r'].push(k);});
+  var con=[],sin=[],tp=0,tr=0;
+  sociosAZ().forEach(function(so){if(so.retirado)return;var x=por[so.id];if(!x){sin.push(so);return;}x.p=numsOrden(x.p);x.r=numsOrden(x.r);tp+=x.p.length;tr+=x.r.length;con.push({so:so,x:x});});
+  var o='<div class="card"><h3 style="margin-top:0">Detalle por socio <span class="chip">solo administrador</span></h3>';
+  o+='<div class="kpis"><div class="kpi g"><span>Números pagados</span><b>'+tp+'</b></div><div class="kpi o"><span>Reservados sin pagar</span><b>'+tr+'</b><span>'+money(tr*S.cfg.precioNum)+' por cobrar</span></div><div class="kpi"><span>Socios sin número</span><b>'+sin.length+'</b></div></div>';
+  if(con.length){o+='<div style="overflow-x:auto"><table class="tbl" style="font-size:13px"><tr><th style="text-align:left">Socio</th><th style="text-align:left">Pagados</th><th style="text-align:left">Sin pagar</th></tr>';
+    con.forEach(function(c){o+='<tr><td style="text-align:left">'+esc(c.so.nombre)+' <small style="color:var(--muted)">('+esc(iniSocio(c.so.id))+')</small></td><td style="text-align:left"><b>'+(c.x.p.join(', ')||'—')+'</b></td><td style="text-align:left">'+(c.x.r.length?'<span class="chip bad">'+c.x.r.join(', ')+'</span><br><small style="color:var(--rojo)">'+money(c.x.r.length*S.cfg.precioNum)+'</small>':'—')+'</td></tr>';});
+    o+='</table></div>';}
+  if(sin.length)o+='<p style="margin:10px 0 4px"><b>Aún no tienen número:</b></p><div>'+sin.map(function(so){return '<span class="chip">'+esc(so.nombre)+'</span>';}).join(' ')+'</div>';
+  return o+'</div>';
+}
 function fondoView(adm){
   var fc=fondoCalc();var lista=fc.lista;if(!lista.length)return '<h2>Fondo ganador</h2><div class="card muted">Aún no hay sorteos programados.</div>'+ganadoresCard(adm)+(adm?sorteosAdmin():'');
   var h=hoy();
@@ -1420,14 +1434,15 @@ function fondoView(adm){
   }else out+='<p class="help">Sorteo el '+fmtFecha(sr.fecha)+' con las dos últimas cifras de la Lotería de Medellín. Número: '+money(S.cfg.precioNum)+'.</p>';
   out+='<div class="card"><div class="numgrid">';
   for(var n=0;n<100;n++){var k=pad(n),v=sr.numeros[k],cls='libre',lab='',extra='';
-    if(v){if(adm){cls=v.pagado?'ocupado':'pend';lab='<i>'+(v.socio||'')+'</i>';}
+    if(v){if(adm){cls=v.pagado?'ocupado':'pend';lab='<i>'+esc(iniSocio(v.socio))+'</i>';}
       else if(!adm&&v.socio===ui.user.id){cls=v.pagado?'mio':'pend';}
       else cls='ocupado';
       if(adm&&v.pagado)cls='mio';}
     if(cur.hecho&&sr.resultado===k)cls+=' gana';
     out+='<div class="num '+cls+'" data-act="num" data-n="'+k+'" title="'+(v&&adm?esc((socioById(v.socio)||{nombre:''}).nombre):'')+'">'+k+lab+'</div>';}
   out+='</div><div class="leg"><span class="l1">Libre</span><span class="l2">'+(adm?'Pagado':'Tuyo')+'</span><span class="l3">'+(adm?'Reservado sin pagar':'Tuyo, pendiente de pago')+'</span>'+(adm?'':'<span class="l4">Ocupado</span>')+'</div></div>';
-  if(!adm&&!cur.hecho)out+='<p class="help">Toca un número libre para reservarlo. Queda pendiente hasta que pagues '+money(S.cfg.precioNum)+' al administrador.</p>';
+  if(adm)out+=detalleFondo(sr);
+  if(!adm&&!cur.hecho)out+=(hoy()>=sr.fecha?'<p class="help">Hoy juega el fondo ganador: las reservas están cerradas. Los números reservados se pueden pagar hasta hoy a las 6:00 p. m. (hora de Colombia); los que no estén pagados no participan.</p>':'<p class="help">Toca un número libre para reservarlo. Queda pendiente hasta que pagues '+money(S.cfg.precioNum)+' al administrador. Las reservas cierran el día del sorteo.</p>');
   if(adm){
     out+=historialSorteos(true)+'<div class="card"><h3>Resultado del sorteo</h3><form data-form="resultado" class="row"><input name="r" inputmode="numeric" maxlength="2" placeholder="Últimas 2 cifras" value="'+esc(sr.resultado||'')+'" style="max-width:180px"><button class="btn primary">Guardar resultado</button>'+(cur.hecho?'<button type="button" class="btn danger" data-act="clearres">Quitar</button>':'')+'</form></div>';
   }
@@ -1567,6 +1582,7 @@ var A={
  num:function(el){var k=el.dataset.n;var cur=fondoCalc().lista.filter(function(x){return x.sorteo.id===ui.sorteo;})[0];var sr=cur.sorteo;var v=sr.numeros[k];var adm=ui.user.type==='admin';
   if(cur.hecho&&!adm)return;
   if(!adm){
+    if(!v&&hoy()>=sr.fecha){modal('Reservas cerradas','<p>Hoy juega el fondo ganador: desde hoy ya no se pueden reservar más números.</p>',[{label:'Entendido',cls:'primary'}]);return;}
     if(!v){modal('Reservar el número '+k,'<p>Se reserva a tu nombre. Queda pendiente hasta que pagues '+money(S.cfg.precioNum)+' al administrador.</p>',[CANCEL,{label:'Reservar',cls:'primary',fn:function(){if(sr.numeros[k])return false;sr.numeros[k]={socio:ui.user.id,pagado:false};save();render();}}]);}
     else if(v.socio===ui.user.id&&!v.pagado){modal('Número '+k,'<p>Está reservado a tu nombre y aún no se ha pagado.</p>',[CANCEL,{label:'Cancelar reserva',cls:'danger',fn:function(){delete sr.numeros[k];save();render();}}]);}
     return;}
